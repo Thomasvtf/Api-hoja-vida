@@ -259,30 +259,47 @@ def obtener_hojasvida():
 @app.route("/api/eliminar-hoja-vida/<int:id>", methods = ["DELETE"])
 @jwt_required()
 def eliminar_hoja_vida(id):
+    usuario_id = int(get_jwt_identity())
+    rol = get_jwt().get("rol")
+
+    if rol != "aprendiz":
+        return jsonify({
+            "mensaje":"No tienes permiso para eliminar las hojas de vida"
+        }), 403
+
     conec = conectar_bd()
-    cursor = conec.cursor()
+    cursor = conec.cursor(dictionary=True)
     
-    cursor.execute("SELECT id FROM hojas_vida WHERE id = %s", (id,))
+    try:
+        cursor.execute("SELECT id FROM hojas_vida WHERE id = %s and usuario_id = %s", (id, usuario_id))
     
-    datos = cursor.fetchone()
+        datos = cursor.fetchone()
     
-    if datos is None:
+        if datos is None:
+            cursor.close()
+            conec.close()
+            return{"Mensaje":"El id no existe"}
+        else:
+            cursor.execute("DELETE FROM hojas_vida WHERE id = %s and usuario_id = %s", (id, usuario_id))
+        
+            conec.commit()
+            
+            cursor.close()
+            conec.close()
+            
+            return {"Mensaje":"Registro eliminado"}, 200
+    
+    except Exception:
+        conec.rollback()
+        raise
+
+    finally:
         cursor.close()
         conec.close()
-        return{"Mensaje":"El id no existe"}
-    else:
-        cursor.execute("DELETE FROM hojas_vida WHERE id = %s", (id,))
-     
-        conec.commit()
-        
-        cursor.close()
-        conec.close()
-        
-        return {"Mensaje":"Registro eliminado"}
     
 #Actualizar hoja de vida
 @app.route("/api/actualizar-hoja-vida/<int:id>", methods = ["PUT"])
-
+@jwt_required()
 def actualizar_hoja_vida(id):
     datos = request.json
     conec = conectar_bd()
@@ -337,7 +354,7 @@ def actualizar_hoja_vida(id):
 
 #Registro estudios
 @app.route("/api/registro-estudios/<int:id>", methods = ["POST"])
-
+@jwt_required()
 def registro_estudios(id):
     conec = conectar_bd()
     cursor = conec.cursor(buffered = True)
